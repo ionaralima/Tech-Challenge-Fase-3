@@ -1,0 +1,1498 @@
+
+# Tech Challenge Fase 3 – Requisitos da Plataforma de Blogging
+2026-12-16 · 
+## Contexto e escopo
+A Fase 3 entrega uma interface React para ler e gerenciar postagens, e novas rotas de API para administradores, professores e alunos. O documento cobre os dois blocos em 7 épicos e 31 histórias de usuário.
+Dentro do escopo
+ | Fora do escopo
+ | 
+Telas de lista, leitura, criação, edição e administração de posts
+ | Tela de gerenciamento de administradores
+ | 
+Tela de login de professor
+ | Tela de login de aluno
+ | 
+Rotas REST de administradores, professores e alunos
+ | Recuperação de senha pelo próprio usuário
+ | 
+Autenticação de professores e alunos na API
+ | Upload de imagens e rascunhos de postagem
+ | 
+Comentários em posts (opcional no enunciado)
+ | Moderação, edição e resposta de comentários
+ | 
+Login de administrador e telas de professores e alunos (opcional, EP007)
+ | Autocadastro
+ | 
+O README da entrega deve separar o que já existia do que foi desenvolvido nesta fase.
+## Decisões do projeto
+O enunciado deixa quatorze pontos sob responsabilidade da equipe. Todos estão decididos, e as histórias, regras e rotas deste documento seguem as decisões abaixo.
+ID
+ | Ponto que o enunciado não define
+ | Decisão
+ | Justificativa
+ | Afeta
+ | 
+D01
+ | Rotas de posts, citadas sem descrição
+ | Seguir o contrato deste documento; se o back-end anterior divergir, ele é ajustado ao contrato
+ | Front-end e API trabalham sobre uma única referência
+ | EP001, EP003
+ | 
+D02
+ | Cadastro e autenticação de administrador
+ | Criar o primeiro na instalação e acrescentar POST /administradores e POST /administradores/autenticacao
+ | Sem isso, ninguém poderia cadastrar professores
+ | US009, US025, US026
+ | 
+D03
+ | Quem acessa as rotas de usuários, além do cadastro de alunos
+ | Professores e administradores gerenciam alunos; somente administradores gerenciam professores e administradores
+ | Estende a regra que o enunciado já dá para alunos e evita que um professor crie outros acessos
+ | RN008, RN009
+ | 
+D04
+ | Campos do corpo: “Grupo tem que definir”
+ | Nome, login e senha para os três perfis
+ | Login é o campo de filtro citado no enunciado; coletar só o necessário reduz dados pessoais
+ | EP004 a EP006
+ | 
+D05
+ | Quem edita e exclui cada post
+ | Qualquer professor, em qualquer post; o administrador não escreve posts
+ | A página administrativa do enunciado lista todas as postagens com editar e excluir
+ | RN002, RN003
+ | 
+D06
+ | Relação entre o campo autor e o professor autenticado
+ | Campo preenchido com o nome do professor e editável
+ | Mantém o campo exigido; a API registra quem criou o post
+ | US011
+ | 
+D07
+ | Origem da breve descrição da lista
+ | Primeiros 160 caracteres do conteúdo
+ | O formulário do enunciado só tem título, conteúdo e autor
+ | RN005
+ | 
+D08
+ | Posts de um professor excluído
+ | Permanecem publicados, com o nome do autor
+ | O material das aulas não se perde com a saída de um professor
+ | RN014
+ | 
+D09
+ | Quem pode comentar
+ | Qualquer leitor, informando nome e texto, sem login
+ | Não há tela de login de aluno no escopo
+ | US004
+ | 
+D10
+ | Pagina e Limite em administradores, pagina e limite nas demais rotas
+ | Usar minúsculas em todas as rotas
+ | Um único padrão para as três listagens
+ | RN012
+ | 
+D11
+ | Edição simultânea do mesmo post
+ | Prevalece a última gravação
+ | Comportamento previsível, sem bloqueio de registros
+ | US012, RN017
+ | 
+D12
+ | Limite de tentativas de login
+ | Bloquear por 15 minutos após cinco falhas
+ | Dificulta a descoberta de senhas por tentativa
+ | US005, US008, US009, RN018
+ | 
+D13
+ | Telas de gestão de usuários, não exigidas
+ | Implementar login de administrador e telas de professores e alunos como diferencial
+ | O fluxo completo pode ser demonstrado pela interface
+ | EP007
+ | 
+D14
+ | Ferramentas de estilo e de estado, deixadas à escolha
+ | Styled Components e Context API
+ | São as opções citadas no enunciado e bastam para o tamanho da aplicação
+ | RNF004, RNF005
+ | 
+### Ordem de implementação
+Os diferenciais só começam quando os dois primeiros blocos passam no roteiro de validação.
+Exigido pelo enunciado: EP001 (exceto US004), EP003, US005, US006, US008, US014 a US024, RNF001 a RNF005, RNF011 e RNF012.
+Necessário para o sistema funcionar: US007, US009, US025, US026 e os demais requisitos não funcionais.
+Diferenciais: comentários (US004), telas de gestão de usuários (EP007) e limite de tentativas de login (RN018).
+## Perfis e permissões
+A leitura é pública; toda escrita em posts exige professor autenticado. A API valida a permissão em cada requisição, mesmo quando a interface já esconde o botão.
+Ação
+ | Visitante
+ | Aluno
+ | Professor
+ | Administrador
+ | 
+Listar, buscar e ler posts
+ | Sim
+ | Sim
+ | Sim
+ | Sim
+ | 
+Comentar (opcional)
+ | Sim
+ | Sim
+ | Sim
+ | Sim
+ | 
+Criar, editar e excluir posts
+ | Não
+ | Não
+ | Sim
+ | Não
+ | 
+Cadastrar, listar, editar e excluir alunos
+ | Não
+ | Não
+ | Sim
+ | Sim
+ | 
+Cadastrar, listar, editar e excluir professores
+ | Não
+ | Não
+ | Não
+ | Sim
+ | 
+Cadastrar, listar, editar e excluir administradores
+ | Não
+ | Não
+ | Não
+ | Sim
+ | 
+O enunciado restringe explicitamente o cadastro de alunos a professores e administradores. As demais linhas de gestão de usuários seguem a decisão D03.
+## Épico EP001 – Leitura de posts
+Como leitor, quero encontrar e ler as postagens dos professores para acompanhar os conteúdos das aulas.
+### US001 – Listar posts na página principal
+Eu como leitor quero ver a lista de posts disponíveis para escolher o que ler.
+#### Cenário 01 – Lista exibida com sucesso
+Dado que existem posts publicadosQuando acesso a página principalEntão vejo a lista com título, autor e breve descrição de cada post
+Comportamento esperado: a página consulta GET /posts e exibe os posts do mais recente para o mais antigo. Cada item leva à página de leitura.
+Critérios de aceite:
+Cada item exibe título, autor e descrição de até 160 caracteres (RN005).
+A página é acessível sem login (RN001).
+Quando há mais de uma página de resultados, a interface permite navegar entre elas até o último post.
+Durante a consulta, a interface exibe um indicador de carregamento.
+#### Cenário 02 – Nenhum post publicado
+Dado que não existe post publicadoQuando acesso a página principalEntão vejo a mensagem “Ainda não há posts publicados.”
+Comportamento esperado: a API responde 200 com lista vazia e a interface não trata o caso como erro.
+Critérios de aceite:
+A mensagem substitui a lista e a paginação não é exibida.
+#### Cenário 03 – Falha ao consultar a API
+Dado que a API está indisponívelQuando acesso a página principalEntão vejo a mensagem “Não foi possível carregar os posts.” e o botão “Tentar novamente”
+Comportamento esperado: a interface não fica em branco nem exibe detalhes técnicos do erro.
+Critérios de aceite:
+O botão “Tentar novamente” refaz a consulta sem recarregar a página.
+#### Cenário 04 – Página que deixou de existir
+Dado que estou na última página da listaQuando os posts dela são excluídos e a lista é consultada de novoEntão vejo a última página que ainda tem posts
+Comportamento esperado: a API responde 200 com itens vazio e o total correto. A interface usa totalPaginas para se reposicionar.
+Critérios de aceite:
+A mensagem “Ainda não há posts publicados.” só aparece quando o total é zero.
+Requisitos não funcionais: RNF001, RNF002, RNF007, RNF008
+Regras de negócio: RN001, RN005, RN012
+### US002 – Buscar posts por palavra-chave
+Eu como leitor quero filtrar os posts por palavra-chave para encontrar um assunto específico.
+#### Cenário 01 – Busca com resultados
+Dado que existem posts com o termo “fotossíntese”Quando informo “fotossíntese” no campo de buscaEntão a lista exibe apenas os posts que contêm o termo
+Comportamento esperado: a interface consulta GET /posts com o parâmetro busca. A API procura o termo no título, no conteúdo e no autor. Com mais de uma palavra, o post precisa conter todas, em qualquer ordem.
+Critérios de aceite:
+A busca ignora diferença entre maiúsculas e minúsculas e entre letras com e sem acento.
+A interface informa a quantidade de posts encontrados.
+Ao limpar o campo, a lista completa volta a ser exibida.
+Uma nova busca sempre retorna à página 1.
+#### Cenário 02 – Busca sem resultados
+Dado que nenhum post contém o termo informadoQuando realizo a buscaEntão vejo a mensagem “Nenhum post encontrado para” seguida do termo
+Comportamento esperado: o termo permanece no campo para que o leitor possa corrigi-lo.
+Critérios de aceite:
+A interface oferece a ação “Limpar busca”.
+#### Cenário 03 – Termo com espaços ou caracteres especiais
+Dado que informo somente espaços, ou caracteres como % e _Quando realizo a buscaEntão espaços equivalem a uma busca vazia e os caracteres são procurados literalmente
+Comportamento esperado: o termo nunca é interpretado como comando ou curinga do banco de dados.
+Critérios de aceite:
+Buscar somente espaços exibe a lista completa.
+Buscar “%” retorna apenas posts que contêm esse caractere.
+O termo aceita até 100 caracteres; acima disso, a API responde 400.
+#### Cenário 04 – Digitação rápida ou falha na consulta
+Dado que altero o termo antes de a resposta anterior chegar, ou a API falhaQuando a consulta terminaEntão vejo somente o resultado do último termo, ou a mensagem de erro da US001
+Comportamento esperado: respostas atrasadas são descartadas e o termo digitado é mantido em caso de erro.
+Critérios de aceite:
+A interface aguarda 300 ms sem digitação antes de consultar a API.
+Requisitos não funcionais: RNF001, RNF002, RNF007, RNF008
+Regras de negócio: RN001, RN012
+### US003 – Ler post completo
+Eu como leitor quero abrir um post para ler o conteúdo completo.
+#### Cenário 01 – Post exibido com sucesso
+Dado que estou na lista de postsQuando seleciono um postEntão vejo título, autor, data de publicação e conteúdo completo
+Comportamento esperado: a página consulta GET /posts/:id. Cada post tem endereço próprio, que pode ser compartilhado.
+Critérios de aceite:
+O conteúdo preserva os parágrafos digitados pelo autor.
+Conteúdo com marcação HTML é exibido como texto e nunca executado.
+A página oferece retorno à lista, mantendo a busca anterior.
+Se o post foi editado, a data da última atualização também é exibida.
+#### Cenário 02 – Post inexistente
+Dado que o post foi excluído ou o endereço está incorretoQuando acesso a página do postEntão vejo a mensagem “Post não encontrado.” e um link para a lista
+Comportamento esperado: a API responde 404 com o código POST_NAO_ENCONTRADO.
+Critérios de aceite:
+Nenhum dado de post é exibido.
+#### Cenário 03 – Falha ao carregar o post
+Dado que a API está indisponívelQuando acesso a página do postEntão vejo “Não foi possível carregar o post.” e o botão “Tentar novamente”
+Comportamento esperado: a falha de rede não é apresentada como post inexistente.
+Critérios de aceite:
+Se somente os comentários falharem, o post continua legível e o erro aparece na área de comentários.
+#### Cenário 04 – Endereço aberto diretamente
+Dado que recebi o endereço de um postQuando abro o endereço em uma nova aba ou recarrego a páginaEntão vejo o post, sem passar pela lista
+Comportamento esperado: o servidor do front-end entrega a aplicação para qualquer rota da interface (RNF014).
+Critérios de aceite:
+O retorno à lista funciona mesmo sem navegação anterior.
+Um endereço que não corresponde a nenhuma tela leva à página principal.
+Requisitos não funcionais: RNF001, RNF002, RNF006, RNF008, RNF014
+Regras de negócio: RN001
+### US004 – Comentar em um post (opcional)
+Eu como leitor quero comentar em um post para registrar dúvidas e contribuições.
+#### Cenário 01 – Comentário publicado
+Dado que estou na página de leituraQuando informo meu nome e o comentário e aciono “Comentar”Então o comentário aparece na lista do post com nome e data
+Comportamento esperado: a interface envia POST /posts/:id/comentarios e atualiza a lista sem recarregar a página.
+Critérios de aceite:
+Nome e comentário são obrigatórios (RN016).
+Os comentários são exibidos do mais antigo para o mais recente.
+Após o envio, o campo de comentário é limpo.
+#### Cenário 02 – Comentário inválido
+Dado que o nome ou o comentário está vazioQuando aciono “Comentar”Então vejo a mensagem de obrigatoriedade junto ao campo
+Comportamento esperado: nenhuma requisição é enviada enquanto houver campo inválido.
+Critérios de aceite:
+O texto já digitado é mantido.
+A API também valida os campos e responde 400 para dados inválidos.
+#### Cenário 03 – Falha no envio ou post excluído
+Dado que a API está indisponível ou o post foi excluído após eu abrir a páginaQuando aciono “Comentar”Então vejo “Não foi possível publicar o comentário. Tente novamente.” ou “Este post não existe mais.”
+Comportamento esperado: para post excluído, a API responde 404 com POST_NAO_ENCONTRADO e não grava o comentário.
+Critérios de aceite:
+O texto digitado é mantido nos dois casos.
+O botão fica desabilitado durante o envio, para evitar comentário duplicado.
+Um post sem comentários exibe “Nenhum comentário ainda.”
+Requisitos não funcionais: RNF002, RNF006, RNF008
+Regras de negócio: RN016
+## Épico EP002 – Autenticação e proteção de acesso
+Como professor, quero acessar a plataforma com login e senha para que apenas pessoas autorizadas alterem as postagens.
+### US005 – Entrar como professor
+Eu como professor quero informar login e senha para acessar a criação, a edição e a administração de posts.
+#### Cenário 01 – Login com credenciais válidas
+Dado que tenho cadastro de professorQuando informo login e senha corretos e aciono “Entrar”Então acesso a página administrativa com a sessão iniciada
+Comportamento esperado: a interface envia POST /professores/autenticacao. A API devolve o token, sua validade e os dados do professor, sem a senha.
+Critérios de aceite:
+O cabeçalho passa a exibir o nome do professor e a opção “Sair”.
+Se o professor tentou abrir uma página protegida antes do login, ele é levado a essa página após entrar.
+O botão “Entrar” fica desabilitado durante o envio.
+#### Cenário 02 – Credenciais inválidas
+Dado que informo login inexistente ou senha incorretaQuando aciono “Entrar”Então vejo a mensagem “Login ou senha inválidos.”
+Comportamento esperado: a API responde 401 com o código CREDENCIAIS_INVALIDAS nos dois casos.
+Critérios de aceite:
+A mensagem não revela qual dos dados está incorreto (RN015).
+O login digitado é mantido e a senha é apagada.
+A tentativa é registrada em log, sem a senha.
+#### Cenário 03 – Campos obrigatórios vazios
+Dado que login ou senha está vazioQuando aciono “Entrar”Então vejo a mensagem de obrigatoriedade junto ao campo
+Comportamento esperado: nenhuma requisição é enviada.
+Critérios de aceite:
+O foco vai para o primeiro campo inválido.
+#### Cenário 04 – Muitas tentativas
+Dado que errei a senha cinco vezes em 15 minutosQuando tento entrar novamenteEntão vejo “Muitas tentativas. Aguarde 15 minutos e tente novamente.”
+Comportamento esperado: a API responde 429 com o código MUITAS_TENTATIVAS, mesmo que a senha esteja correta (RN018).
+Critérios de aceite:
+A contagem considera o login informado e o endereço de origem.
+Um login bem-sucedido zera a contagem.
+#### Cenário 05 – Falha de comunicação
+Dado que a API está indisponívelQuando aciono “Entrar”Então vejo “Não foi possível entrar. Tente novamente.”
+Comportamento esperado: a falha de rede não é apresentada como credencial inválida.
+Critérios de aceite:
+Login e senha digitados são mantidos e o botão volta a ficar disponível.
+#### Cenário 06 – Professor já autenticado
+Dado que tenho uma sessão válidaQuando acesso a página de loginEntão sou levado à página administrativa
+Comportamento esperado: o formulário de login não é exibido.
+Critérios de aceite:
+Para trocar de usuário, é necessário sair antes.
+Requisitos não funcionais: RNF001, RNF002, RNF006, RNF010
+Regras de negócio: RN007, RN011, RN015, RN018
+### US006 – Proteger páginas e rotas de postagem
+Eu como professor quero que a criação, a edição e a administração exijam autenticação para impedir alterações por terceiros.
+#### Cenário 01 – Acesso autenticado
+Dado que estou autenticado como professorQuando acesso a página de criação, edição ou administraçãoEntão a página é exibida
+Comportamento esperado: a interface envia o token no cabeçalho Authorization em toda requisição de escrita.
+Critérios de aceite:
+A sessão é mantida ao recarregar a página, enquanto o token for válido.
+#### Cenário 02 – Acesso sem autenticação
+Dado que não estou autenticadoQuando digito o endereço de uma página protegidaEntão sou levado à página de login
+Comportamento esperado: o conteúdo protegido não aparece, nem por um instante. Uma chamada direta à API sem token recebe 401.
+Critérios de aceite:
+Os links “Novo post” e “Administração” não aparecem para visitantes.
+POST, PUT e DELETE de posts sem token respondem 401 com o código NAO_AUTENTICADO.
+#### Cenário 03 – Sessão expirada
+Dado que meu token expirou enquanto eu usava a plataformaQuando executo uma ação protegidaEntão vejo “Sua sessão expirou. Entre novamente.” na página de login
+Comportamento esperado: ao receber 401, a interface encerra a sessão local e solicita novo login.
+Critérios de aceite:
+Após o login, o professor retorna à página em que estava.
+O texto de um post em edição não é perdido.
+#### Cenário 04 – Perfil sem permissão
+Dado que possuo um token de aluno ou de administradorQuando chamo uma rota de escrita de postsEntão recebo 403 com o código ACESSO_NEGADO
+Comportamento esperado: a API verifica o perfil contido no token, além da validade.
+Critérios de aceite:
+Nenhum post é criado, alterado ou excluído.
+#### Cenário 05 – Token adulterado ou revogado
+Dado que o token foi alterado, o usuário foi excluído ou a senha dele mudouQuando uma rota protegida é chamadaEntão a API responde 401 com o código NAO_AUTENTICADO
+Comportamento esperado: a API confere a assinatura, a validade e a situação atual do usuário a cada requisição protegida (RN011). A interface age como na sessão expirada.
+Critérios de aceite:
+Um token assinado com outro segredo é recusado.
+Um token emitido antes da última troca de senha é recusado.
+Requisitos não funcionais: RNF006, RNF010
+Regras de negócio: RN002, RN011
+### US007 – Sair da plataforma
+Eu como professor quero encerrar minha sessão para que outra pessoa não use meu acesso no mesmo dispositivo.
+#### Cenário 01 – Sessão encerrada
+Dado que estou autenticadoQuando aciono “Sair”Então volto à página principal como visitante
+Comportamento esperado: a interface apaga o token e os dados do professor do navegador.
+Critérios de aceite:
+O botão “Voltar” do navegador não reabre uma página protegida.
+#### Cenário 02 – Saída com post não salvo
+Dado que tenho alterações não salvas em um formulário de postQuando aciono “Sair”Então o sistema pede confirmação antes de descartar as alterações
+Comportamento esperado: se eu cancelar, continuo no formulário com o texto intacto.
+Critérios de aceite:
+Sem alterações pendentes, a confirmação não é exibida.
+#### Cenário 03 – Plataforma aberta em outra aba
+Dado que estou autenticado em duas abas do mesmo navegadorQuando aciono “Sair” em uma delasEntão a próxima ação protegida na outra aba leva à página de login
+Comportamento esperado: a sessão é compartilhada entre as abas do navegador.
+Critérios de aceite:
+Nenhuma postagem é criada, alterada ou excluída pela outra aba após a saída.
+A saída apaga o token do navegador. A API não mantém lista de tokens encerrados; um token copiado antes da saída vale até expirar.
+Requisitos não funcionais: RNF006
+Regras de negócio: RN011
+### US008 – Autenticar aluno pela API
+Eu como aluno quero me autenticar com login e senha para ser identificado pela plataforma.
+Nesta fase, a história é entregue somente na API, sem tela.
+#### Cenário 01 – Autenticação válida
+Dado que existe um aluno cadastradoQuando envio login e senha corretos para POST /alunos/autenticacaoEntão recebo 200 com token, validade e dados do aluno
+Comportamento esperado: o token identifica o perfil ALUNO.
+Critérios de aceite:
+A resposta nunca contém a senha nem o seu hash.
+O token de aluno não autoriza escrita de posts (US006, Cenário 04).
+#### Cenário 02 – Autenticação inválida
+Dado que o login não existe ou a senha está incorretaQuando envio a requisiçãoEntão recebo 401 com o código CREDENCIAIS_INVALIDAS
+Comportamento esperado: a resposta é idêntica nos dois casos.
+Critérios de aceite:
+Credenciais de professor não autenticam nesta rota.
+Corpo sem login ou senha responde 400.
+#### Cenário 03 – Muitas tentativas
+Dado que houve cinco falhas em 15 minutos para o mesmo login e origemQuando envio uma nova requisiçãoEntão recebo 429 com o código MUITAS_TENTATIVAS
+Comportamento esperado: a regra é a mesma das rotas de professor e de administrador (RN018).
+Critérios de aceite:
+Nenhum token é emitido durante o bloqueio.
+Requisitos não funcionais: RNF006, RNF010
+Regras de negócio: RN007, RN011, RN015, RN018
+### US009 – Autenticar administrador pela API
+Eu como administrador quero me autenticar para gerenciar professores, alunos e administradores.
+A rota não consta do enunciado; ela decorre da decisão D02. A tela correspondente é opcional (US027).
+#### Cenário 01 – Autenticação válida
+Dado que existe um administrador cadastradoQuando envio login e senha corretos para POST /administradores/autenticacaoEntão recebo 200 com token, validade e dados do administrador
+Comportamento esperado: o token identifica o perfil ADMINISTRADOR e autoriza as rotas dos épicos EP004 a EP006.
+Critérios de aceite:
+O administrador criado na instalação (US026) se autentica por esta rota.
+#### Cenário 02 – Autenticação inválida
+Dado que o login não existe ou a senha está incorretaQuando envio a requisiçãoEntão recebo 401 com o código CREDENCIAIS_INVALIDAS
+Comportamento esperado: o mesmo das rotas de professor e aluno.
+Critérios de aceite:
+Nenhum token é emitido.
+#### Cenário 03 – Muitas tentativas
+Dado que houve cinco falhas em 15 minutos para o mesmo login e origemQuando envio uma nova requisiçãoEntão recebo 429 com o código MUITAS_TENTATIVAS
+Comportamento esperado: a regra é a mesma das rotas de professor e de aluno (RN018).
+Critérios de aceite:
+Nenhum token é emitido durante o bloqueio.
+Requisitos não funcionais: RNF006, RNF010
+Regras de negócio: RN007, RN010, RN011, RN015, RN018
+## Épico EP003 – Gestão de postagens
+Como professor, quero criar, editar e excluir postagens para manter o conteúdo das aulas atualizado.
+### US010 – Administrar postagens
+Eu como professor quero ver todas as postagens em uma página administrativa para editar ou excluir cada uma.
+#### Cenário 01 – Lista administrativa exibida
+Dado que estou autenticado como professorQuando acesso a página administrativaEntão vejo todas as postagens, cada uma com os botões “Editar” e “Excluir”
+Comportamento esperado: a lista mostra título, autor e data de publicação, inclusive de posts de outros professores. A lista é paginada conforme a RN012.
+Critérios de aceite:
+“Editar” abre a página de edição do post selecionado.
+“Excluir” abre a confirmação descrita na US013.
+A página oferece a ação “Novo post”.
+Em telas pequenas, os dois botões continuam visíveis, sem rolagem horizontal.
+#### Cenário 02 – Nenhuma postagem
+Dado que não existe postagemQuando acesso a página administrativaEntão vejo a mensagem “Nenhuma postagem criada.” e a ação “Novo post”
+Comportamento esperado: a página não exibe uma tabela vazia.
+Critérios de aceite:
+“Novo post” abre a página de criação.
+#### Cenário 03 – Falha ao carregar a lista
+Dado que a API está indisponívelQuando acesso a página administrativaEntão vejo “Não foi possível carregar os posts.” e o botão “Tentar novamente”
+Comportamento esperado: a falha não encerra a sessão do professor.
+Critérios de aceite:
+A ação “Novo post” continua disponível.
+#### Cenário 04 – Navegação entre páginas
+Dado que existem mais posts do que o limite por páginaQuando avanço de página e excluo o único post delaEntão vejo a página anterior, com os posts restantes
+Comportamento esperado: a lista nunca fica vazia enquanto houver posts.
+Critérios de aceite:
+Após excluir um post, o professor permanece na mesma página sempre que ela ainda tiver itens.
+Requisitos não funcionais: RNF001, RNF002, RNF008
+Regras de negócio: RN002, RN003, RN012
+### US011 – Criar postagem
+Eu como professor quero preencher título, conteúdo e autor para publicar uma nova postagem.
+#### Cenário 01 – Postagem criada
+Dado que estou autenticado na página de criaçãoQuando preencho título, conteúdo e autor e aciono “Publicar”Então o post é publicado e vejo a mensagem “Post publicado.”
+Comportamento esperado: a interface envia POST /posts. A API responde 201 com o post criado e o post fica visível na página principal.
+Critérios de aceite:
+O campo autor vem preenchido com o nome do professor e pode ser alterado (D06).
+A API registra qual professor criou o post, independentemente do texto do campo autor.
+O botão “Publicar” fica desabilitado durante o envio, para evitar duplicidade.
+Após publicar, o professor é levado à página administrativa.
+#### Cenário 02 – Dados inválidos
+Dado que um campo obrigatório está vazio ou acima do limiteQuando aciono “Publicar”Então vejo a mensagem de erro junto a cada campo inválido
+Comportamento esperado: o post não é enviado e o texto digitado é mantido.
+Critérios de aceite:
+São aplicados os limites da RN004.
+Campo preenchido somente com espaços é considerado vazio.
+A API repete as validações e responde 400 com a lista de campos inválidos.
+#### Cenário 03 – Falha no envio
+Dado que a API está indisponívelQuando aciono “Publicar”Então vejo “Não foi possível publicar o post. Tente novamente.”
+Comportamento esperado: o formulário permanece preenchido.
+Critérios de aceite:
+O botão “Publicar” volta a ficar disponível.
+#### Cenário 04 – Título repetido
+Dado que já existe um post com o mesmo títuloQuando publico um novo postEntão o novo post é criado normalmente
+Comportamento esperado: os posts são identificados pelo id, e não pelo título.
+Critérios de aceite:
+Os dois posts aparecem na lista e cada um abre o próprio conteúdo.
+#### Cenário 05 – Sessão expirada ao publicar
+Dado que minha sessão expirou enquanto eu escreviaQuando aciono “Publicar”Então faço novo login e volto ao formulário com o texto preenchido
+Comportamento esperado: o post só é publicado quando o professor aciona “Publicar” novamente.
+Critérios de aceite:
+O texto recuperado só é exibido ao professor que o escreveu.
+Requisitos não funcionais: RNF001, RNF002, RNF006, RNF008
+Regras de negócio: RN002, RN004, RN005, RN020
+### US012 – Editar postagem
+Eu como professor quero alterar uma postagem existente para corrigir ou atualizar o conteúdo.
+#### Cenário 01 – Postagem atualizada
+Dado que abri a edição de um postQuando altero os dados e aciono “Salvar alterações”Então o post é atualizado e vejo a mensagem “Alterações salvas.”
+Comportamento esperado: a página carrega os dados atuais com GET /posts/:id e os envia com PUT /posts/:id.
+Critérios de aceite:
+Título, conteúdo e autor aparecem preenchidos com os dados atuais.
+A data de publicação não muda; a data de atualização é registrada.
+São aplicadas as mesmas validações da criação (US011, Cenário 02).
+#### Cenário 02 – Post excluído antes de salvar
+Dado que outro professor excluiu o post enquanto eu o editavaQuando aciono “Salvar alterações”Então vejo “Este post não existe mais.”
+Comportamento esperado: a API responde 404 com o código POST_NAO_ENCONTRADO e não recria o post.
+Critérios de aceite:
+O texto continua na tela, para que o professor possa copiá-lo.
+#### Cenário 03 – Cancelar com alterações pendentes
+Dado que alterei algum campoQuando aciono “Cancelar” ou navego para outra páginaEntão o sistema pede confirmação antes de descartar as alterações
+Comportamento esperado: ao confirmar, o post permanece como estava.
+Critérios de aceite:
+Sem alterações pendentes, a confirmação não é exibida.
+A mesma regra vale para a página de criação.
+#### Cenário 04 – Post inexistente ao abrir a edição
+Dado que o endereço de edição aponta para um post excluídoQuando acesso a páginaEntão vejo “Post não encontrado.” e um link para a administração
+Comportamento esperado: o formulário não é exibido.
+Critérios de aceite:
+Se a API estiver indisponível, a página exibe “Não foi possível carregar o post.” e “Tentar novamente”.
+#### Cenário 05 – Falha ao salvar
+Dado que a API está indisponívelQuando aciono “Salvar alterações”Então vejo “Não foi possível salvar as alterações. Tente novamente.”
+Comportamento esperado: o formulário permanece preenchido e o post publicado não muda.
+Critérios de aceite:
+O botão “Salvar alterações” volta a ficar disponível.
+#### Cenário 06 – Dois professores editam o mesmo post
+Dado que dois professores abriram a edição do mesmo postQuando os dois salvam, um depois do outroEntão o post fica com os dados da última gravação
+Comportamento esperado: não há bloqueio nem mesclagem de conteúdo (RN017).
+Critérios de aceite:
+A gravação é completa: título, conteúdo e autor pertencem à mesma versão.
+O log registra o id do professor em cada gravação.
+Requisitos não funcionais: RNF001, RNF002, RNF006, RNF008
+Regras de negócio: RN002, RN003, RN004, RN017, RN020
+### US013 – Excluir postagem
+Eu como professor quero excluir uma postagem para retirar conteúdo que não deve mais ser exibido.
+#### Cenário 01 – Postagem excluída
+Dado que estou na página administrativaQuando aciono “Excluir” em um post e confirmoEntão o post sai da lista e vejo a mensagem “Post excluído.”
+Comportamento esperado: a interface envia DELETE /posts/:id e a API responde 204.
+Critérios de aceite:
+A confirmação mostra o título do post e informa que a ação não pode ser desfeita.
+O post deixa de aparecer na página principal, na busca e pelo endereço direto.
+#### Cenário 02 – Exclusão cancelada
+Dado que a confirmação está abertaQuando aciono “Cancelar” ou a tecla EscEntão a confirmação fecha e o post é mantido
+Comportamento esperado: nenhuma requisição é enviada.
+Critérios de aceite:
+O foco retorna ao botão “Excluir” do post.
+#### Cenário 03 – Post já excluído
+Dado que outro professor já excluiu o postQuando confirmo a exclusãoEntão vejo “Este post já havia sido excluído.” e a lista é atualizada
+Comportamento esperado: a API responde 404 com o código POST_NAO_ENCONTRADO.
+Critérios de aceite:
+A lista não exibe mais o post.
+#### Cenário 04 – Falha ao excluir
+Dado que a API está indisponívelQuando confirmo a exclusãoEntão vejo “Não foi possível excluir o post. Tente novamente.”
+Comportamento esperado: o post continua na lista.
+Critérios de aceite:
+O post só sai da lista após a confirmação da API.
+Requisitos não funcionais: RNF002, RNF006, RNF008, RNF010
+Regras de negócio: RN002, RN003, RN013
+## Épico EP004 – Gestão de administradores
+Como administrador, quero cadastrar, consultar, editar e excluir administradores para controlar quem gerencia os usuários da plataforma.
+As histórias deste épico são entregues somente na API.
+### US014 – Listar administradores
+Eu como administrador quero listar os administradores com paginação para saber quem tem esse acesso.
+#### Cenário 01 – Lista paginada
+Dado que estou autenticado como administradorQuando envio GET /administradores com pagina e limiteEntão recebo 200 com os administradores da página solicitada
+Comportamento esperado: a resposta traz itens, total, pagina, limite e totalPaginas, em ordem alfabética de nome.
+Critérios de aceite:
+Sem parâmetros, são aplicados os valores padrão da RN012.
+Senha e hash não aparecem na resposta.
+Página além da última responde 200 com itens vazio.
+#### Cenário 02 – Parâmetros inválidos
+Dado que informo pagina ou limite fora do intervalo permitidoQuando envio a requisiçãoEntão recebo 400 com o parâmetro inválido identificado
+Comportamento esperado: valores não numéricos, zero, negativos ou limite acima de 100 são recusados.
+Critérios de aceite:
+A consulta ao banco não é executada.
+#### Cenário 03 – Acesso não autorizado
+Dado que não tenho token ou tenho token de outro perfilQuando envio a requisiçãoEntão recebo 401 sem token válido, ou 403 com perfil diferente
+Comportamento esperado: nenhum dado é devolvido.
+Critérios de aceite:
+A mesma regra vale para as demais rotas deste épico.
+Requisitos não funcionais: RNF006, RNF009, RNF010
+Regras de negócio: RN007, RN009, RN012
+### US015 – Editar administrador
+Eu como administrador quero editar os dados de um administrador para mantê-los corretos.
+#### Cenário 01 – Dados atualizados
+Dado que o administrador existeQuando envio PUT /administradores/:id com nome e login válidosEntão recebo 200 com os dados atualizados
+Comportamento esperado: a senha só é alterada quando enviada no corpo.
+Critérios de aceite:
+Nome e login são obrigatórios; senha é opcional.
+Uma nova senha segue a RN007.
+#### Cenário 02 – Administrador inexistente
+Dado que o id não corresponde a um administradorQuando envio a requisiçãoEntão recebo 404 com o código ADMINISTRADOR_NAO_ENCONTRADO
+Comportamento esperado: nenhum registro é criado.
+Critérios de aceite:
+Um id em formato inválido responde 400.
+#### Cenário 03 – Login em uso
+Dado que outro administrador usa o login informadoQuando envio a requisiçãoEntão recebo 409 com o código LOGIN_JA_CADASTRADO
+Comportamento esperado: os dados anteriores são mantidos.
+Critérios de aceite:
+Reenviar o próprio login atual não gera conflito.
+#### Cenário 04 – Dados inválidos
+Dado que nome ou login está ausente, ou a senha enviada não atende à RN007Quando envio a requisiçãoEntão recebo 400 com a lista de campos inválidos
+Comportamento esperado: uma senha enviada vazia é inválida; para mantê-la, o campo deve ser omitido.
+Critérios de aceite:
+Nenhum dado é alterado, mesmo que os outros campos sejam válidos.
+#### Cenário 05 – Troca da própria senha
+Dado que sou o administrador editadoQuando altero minha senhaEntão recebo 200 e preciso me autenticar novamente
+Comportamento esperado: os tokens emitidos antes da troca deixam de ser aceitos (RN011).
+Critérios de aceite:
+A senha antiga deixa de autenticar e a nova passa a valer imediatamente.
+Requisitos não funcionais: RNF006, RNF009, RNF010
+Regras de negócio: RN006, RN007, RN009, RN011, RN019
+### US016 – Excluir administrador
+Eu como administrador quero excluir um administrador para remover acessos que não são mais necessários.
+#### Cenário 01 – Administrador excluído
+Dado que existem dois ou mais administradoresQuando envio DELETE /administradores/:idEntão recebo 204 e o administrador perde o acesso
+Comportamento esperado: o registro é removido e os tokens desse administrador deixam de ser aceitos.
+Critérios de aceite:
+O administrador excluído não aparece mais na listagem.
+A operação é registrada em log com o id de quem a executou.
+#### Cenário 02 – Último administrador
+Dado que existe apenas um administradorQuando tento excluí-loEntão recebo 422 com o código ULTIMO_ADMINISTRADOR
+Comportamento esperado: a exclusão é bloqueada para que a plataforma não fique sem administração.
+Critérios de aceite:
+O administrador continua ativo e com acesso.
+#### Cenário 03 – Administrador inexistente
+Dado que o id não corresponde a um administradorQuando envio a requisiçãoEntão recebo 404 com o código ADMINISTRADOR_NAO_ENCONTRADO
+Comportamento esperado: nenhum registro é alterado.
+Critérios de aceite:
+Repetir uma exclusão já concluída também responde 404.
+#### Cenário 04 – Exclusão do próprio cadastro
+Dado que existem dois ou mais administradoresQuando excluo meu próprio cadastroEntão recebo 204 e meu token deixa de ser aceito
+Comportamento esperado: a operação é permitida porque a plataforma continua com administrador.
+Critérios de aceite:
+A requisição seguinte com o mesmo token responde 401.
+#### Cenário 05 – Exclusões simultâneas
+Dado que existem exatamente dois administradoresQuando os dois são excluídos ao mesmo tempoEntão uma exclusão responde 204 e a outra é recusada
+Comportamento esperado: a contagem e a exclusão ocorrem na mesma transação do banco de dados.
+Critérios de aceite:
+Ao final, existe exatamente um administrador.
+Requisitos não funcionais: RNF006, RNF009, RNF010
+Regras de negócio: RN009, RN010, RN011
+### US025 – Cadastrar administrador
+Eu como administrador quero cadastrar outro administrador para não depender de uma única pessoa.
+A rota não consta do enunciado; ela decorre da decisão D02.
+#### Cenário 01 – Administrador cadastrado
+Dado que estou autenticado como administradorQuando envio POST /administradores com nome, login e senha válidosEntão recebo 201 com id, nome e login do novo administrador
+Comportamento esperado: a senha é armazenada somente como hash. O novo administrador já pode se autenticar.
+Critérios de aceite:
+Nome, login e senha são obrigatórios.
+Senha e hash não aparecem na resposta nem nos logs.
+#### Cenário 02 – Login em uso ou dados inválidos
+Dado que o login já pertence a outro administrador ou há campo inválidoQuando envio o cadastroEntão recebo 409 com LOGIN_JA_CADASTRADO, ou 400 com os campos inválidos
+Comportamento esperado: nenhum administrador é criado.
+Critérios de aceite:
+Todos os campos inválidos são informados na mesma resposta.
+#### Cenário 03 – Cadastro sem permissão
+Dado que não tenho token ou tenho token de professor ou de alunoQuando envio o cadastroEntão recebo 401 sem token válido, ou 403 com outro perfil
+Comportamento esperado: não existe autocadastro de administrador.
+Critérios de aceite:
+Nenhum administrador é criado.
+Requisitos não funcionais: RNF006, RNF009, RNF010
+Regras de negócio: RN006, RN007, RN009, RN019
+### US026 – Criar o primeiro administrador na instalação
+Eu como responsável pela instalação quero que a plataforma inicie com um administrador para que os demais usuários possam ser cadastrados.
+#### Cenário 01 – Banco sem administrador
+Dado que o banco não tem administrador e as variáveis ADMIN_LOGIN e ADMIN_SENHA estão definidasQuando a API é iniciada pela primeira vezEntão um administrador é criado com esses dados
+Comportamento esperado: a criação ocorre após as migrações do banco. O administrador cadastra os professores, que passam a publicar.
+Critérios de aceite:
+A senha atende à RN007, é gravada como hash e não aparece nos logs.
+A autenticação da US009 funciona logo após a partida.
+#### Cenário 02 – Administrador já existente
+Dado que o banco já tem administradorQuando a API é reiniciadaEntão nenhum administrador é criado nem alterado
+Comportamento esperado: a operação pode ser repetida sem efeito colateral. Uma senha trocada não volta ao valor inicial.
+Critérios de aceite:
+A quantidade de administradores é a mesma antes e depois da reinicialização.
+#### Cenário 03 – Configuração ausente
+Dado que o banco não tem administrador e uma das variáveis não foi definida ou é inválidaQuando a API é iniciadaEntão a partida é interrompida com uma mensagem que indica a variável
+Comportamento esperado: a plataforma não entra no ar sem administrador e nunca usa uma senha padrão.
+Critérios de aceite:
+A mensagem informa o nome da variável, e não o seu valor.
+Requisitos não funcionais: RNF006, RNF010, RNF015, RNF016
+Regras de negócio: RN007, RN010
+## Épico EP005 – Gestão de professores
+Como administrador, quero cadastrar e manter professores para definir quem pode publicar na plataforma.
+Este épico cobre a API; as telas são opcionais e estão no EP007. O acesso sem token responde 401 e o acesso com outro perfil responde 403 em todas as rotas.
+### US017 – Cadastrar professor
+Eu como administrador quero cadastrar um professor para que ele possa publicar postagens.
+#### Cenário 01 – Professor cadastrado
+Dado que estou autenticado como administradorQuando envio POST /professores com nome, login e senha válidosEntão recebo 201 com id, nome e login do professor
+Comportamento esperado: a senha é armazenada somente como hash. O professor já pode se autenticar.
+Critérios de aceite:
+Nome, login e senha são obrigatórios.
+Senha e hash não aparecem na resposta nem nos logs.
+#### Cenário 02 – Login já cadastrado
+Dado que já existe professor com o login informadoQuando envio o cadastroEntão recebo 409 com o código LOGIN_JA_CADASTRADO
+Comportamento esperado: nenhum professor é criado.
+Critérios de aceite:
+“Ana.Souza” e “ana.souza” são considerados o mesmo login.
+#### Cenário 03 – Dados inválidos
+Dado que falta um campo obrigatório ou a senha não atende à RN007Quando envio o cadastroEntão recebo 400 com a lista de campos inválidos
+Comportamento esperado: todos os campos inválidos são informados na mesma resposta.
+Critérios de aceite:
+Nenhum professor é criado.
+#### Cenário 04 – Cadastros simultâneos com o mesmo login
+Dado que duas requisições usam o mesmo login ao mesmo tempoQuando a API as processaEntão uma responde 201 e a outra responde 409
+Comportamento esperado: a unicidade é garantida por índice único no banco, além da validação da API.
+Critérios de aceite:
+A mesma garantia vale para administradores e alunos.
+O conflito no banco nunca chega ao cliente como erro 500.
+#### Cenário 05 – Mesmo login em perfis diferentes
+Dado que existe um aluno com o login “ana.souza”Quando cadastro um professor com o mesmo loginEntão recebo 201
+Comportamento esperado: cada perfil tem sua própria rota de autenticação, e o login é único somente dentro do perfil (RN006).
+Critérios de aceite:
+Cada usuário se autentica apenas na rota do seu perfil.
+Requisitos não funcionais: RNF006, RNF009, RNF010
+Regras de negócio: RN006, RN007, RN009, RN019
+### US018 – Listar professores
+Eu como administrador quero listar e filtrar professores por login para localizar um cadastro.
+#### Cenário 01 – Lista paginada e filtrada
+Dado que existem professores cadastradosQuando envio GET /professores com pagina, limite e loginEntão recebo 200 com os professores cujo login contém o texto informado
+Comportamento esperado: o filtro é opcional e aceita parte do login. Sem ele, todos os professores são listados.
+Critérios de aceite:
+O filtro ignora maiúsculas e minúsculas.
+O total considera o filtro aplicado.
+O formato da resposta é o mesmo da US014.
+#### Cenário 02 – Nenhum professor encontrado
+Dado que nenhum login contém o texto informadoQuando envio a consultaEntão recebo 200 com itens vazio e total igual a zero
+Comportamento esperado: ausência de resultado não é erro.
+Critérios de aceite:
+Parâmetros de paginação inválidos respondem 400, como na US014.
+Requisitos não funcionais: RNF006, RNF009
+Regras de negócio: RN007, RN009, RN012
+### US019 – Editar professor
+Eu como administrador quero editar os dados de um professor para mantê-los corretos.
+#### Cenário 01 – Dados atualizados
+Dado que o professor existeQuando envio PUT /professores/:id com nome e login válidosEntão recebo 200 com os dados atualizados
+Comportamento esperado: a senha só é alterada quando enviada no corpo. O autor dos posts já publicados não muda.
+Critérios de aceite:
+Nome e login são obrigatórios; senha é opcional.
+#### Cenário 02 – Professor inexistente ou login em uso
+Dado que o id não existe ou o login pertence a outro professorQuando envio a requisiçãoEntão recebo 404 com PROFESSOR_NAO_ENCONTRADO, ou 409 com LOGIN_JA_CADASTRADO
+Comportamento esperado: nenhum dado é alterado.
+Critérios de aceite:
+Reenviar o próprio login atual não gera conflito.
+Dados inválidos respondem 400, como na US017.
+#### Cenário 03 – Senha redefinida com sessão aberta
+Dado que o professor está com a sessão abertaQuando o administrador altera a senha deleEntão o professor precisa entrar novamente com a nova senha
+Comportamento esperado: os tokens anteriores à troca são recusados (RN011). Esta é a forma de recuperar o acesso de quem esqueceu a senha.
+Critérios de aceite:
+Alterar apenas nome ou login não encerra a sessão.
+Requisitos não funcionais: RNF006, RNF009, RNF010
+Regras de negócio: RN006, RN007, RN009, RN011, RN014, RN019
+### US020 – Excluir professor
+Eu como administrador quero excluir um professor para encerrar o acesso de quem deixou a instituição.
+#### Cenário 01 – Professor excluído
+Dado que o professor existeQuando envio DELETE /professores/:idEntão recebo 204 e o professor perde o acesso
+Comportamento esperado: os posts do professor continuam publicados com o nome do autor (RN014).
+Critérios de aceite:
+O professor não consegue mais se autenticar e seus tokens deixam de ser aceitos.
+A quantidade de posts publicados não muda.
+#### Cenário 02 – Professor inexistente
+Dado que o id não corresponde a um professorQuando envio a requisiçãoEntão recebo 404 com o código PROFESSOR_NAO_ENCONTRADO
+Comportamento esperado: nenhum registro é alterado.
+Critérios de aceite:
+Um id em formato inválido responde 400.
+#### Cenário 03 – Professor excluído com sessão aberta
+Dado que o professor está escrevendo um postQuando o administrador exclui o cadastro dele e ele aciona “Publicar”Então a API responde 401 e a interface leva à página de login
+Comportamento esperado: o post não é publicado.
+Critérios de aceite:
+A quantidade de posts não muda.
+Requisitos não funcionais: RNF006, RNF009, RNF010
+Regras de negócio: RN009, RN011, RN014
+## Épico EP006 – Gestão de alunos
+Como professor ou administrador, quero cadastrar e manter alunos para que eles sejam identificados na plataforma.
+Este épico cobre a API; as telas são opcionais e estão no EP007.
+### US021 – Cadastrar aluno
+Eu como professor ou administrador quero cadastrar um aluno para que ele possa se autenticar.
+#### Cenário 01 – Aluno cadastrado
+Dado que estou autenticado como professor ou administradorQuando envio POST /alunos com nome, login e senha válidosEntão recebo 201 com id, nome e login do aluno
+Comportamento esperado: a senha é armazenada somente como hash.
+Critérios de aceite:
+Nome, login e senha são obrigatórios.
+Senha e hash não aparecem na resposta nem nos logs.
+#### Cenário 02 – Cadastro sem permissão
+Dado que não tenho token ou tenho token de alunoQuando envio o cadastroEntão recebo 401 sem token válido, ou 403 com token de aluno
+Comportamento esperado: somente professores e administradores cadastram alunos (RN008).
+Critérios de aceite:
+Nenhum aluno é criado.
+A mesma regra vale para as demais rotas deste épico.
+#### Cenário 03 – Login em uso ou dados inválidos
+Dado que o login já pertence a outro aluno ou há campo inválidoQuando envio o cadastroEntão recebo 409 com LOGIN_JA_CADASTRADO, ou 400 com os campos inválidos
+Comportamento esperado: todos os campos inválidos são informados na mesma resposta.
+Critérios de aceite:
+Nenhum aluno é criado.
+Requisitos não funcionais: RNF006, RNF009, RNF010
+Regras de negócio: RN006, RN007, RN008, RN019
+### US022 – Listar alunos
+Eu como professor ou administrador quero listar e filtrar alunos por login para localizar um cadastro.
+#### Cenário 01 – Lista paginada e filtrada
+Dado que existem alunos cadastradosQuando envio GET /alunos com pagina, limite e loginEntão recebo 200 com os alunos cujo login contém o texto informado
+Comportamento esperado: o filtro é opcional e aceita parte do login.
+Critérios de aceite:
+O filtro ignora maiúsculas e minúsculas.
+O total considera o filtro aplicado.
+O formato da resposta é o mesmo da US014.
+#### Cenário 02 – Nenhum aluno encontrado
+Dado que nenhum login contém o texto informadoQuando envio a consultaEntão recebo 200 com itens vazio e total igual a zero
+Comportamento esperado: ausência de resultado não é erro.
+Critérios de aceite:
+Parâmetros de paginação inválidos respondem 400, como na US014.
+Requisitos não funcionais: RNF006, RNF009
+Regras de negócio: RN007, RN008, RN012
+### US023 – Editar aluno
+Eu como professor ou administrador quero editar os dados de um aluno para mantê-los corretos.
+#### Cenário 01 – Dados atualizados
+Dado que o aluno existeQuando envio PUT /alunos/:id com nome e login válidosEntão recebo 200 com os dados atualizados
+Comportamento esperado: a senha só é alterada quando enviada no corpo.
+Critérios de aceite:
+Nome e login são obrigatórios; senha é opcional.
+#### Cenário 02 – Aluno inexistente ou login em uso
+Dado que o id não existe ou o login pertence a outro alunoQuando envio a requisiçãoEntão recebo 404 com ALUNO_NAO_ENCONTRADO, ou 409 com LOGIN_JA_CADASTRADO
+Comportamento esperado: nenhum dado é alterado.
+Critérios de aceite:
+Reenviar o próprio login atual não gera conflito.
+Dados inválidos respondem 400, como na US021.
+#### Cenário 03 – Senha redefinida
+Dado que o aluno esqueceu a senhaQuando um professor ou administrador envia uma nova senhaEntão o aluno passa a se autenticar com ela
+Comportamento esperado: a senha antiga e os tokens anteriores deixam de valer (RN011).
+Critérios de aceite:
+Quem altera a senha é identificado no log; a senha não.
+Requisitos não funcionais: RNF006, RNF009, RNF010
+Regras de negócio: RN006, RN007, RN008, RN011, RN019
+### US024 – Excluir aluno
+Eu como professor ou administrador quero excluir um aluno para remover cadastros que não são mais necessários.
+#### Cenário 01 – Aluno excluído
+Dado que o aluno existeQuando envio DELETE /alunos/:idEntão recebo 204 e o aluno perde o acesso
+Comportamento esperado: o registro é removido e os tokens desse aluno deixam de ser aceitos.
+Critérios de aceite:
+O aluno não aparece mais na listagem.
+A operação é registrada em log com o id e o perfil de quem a executou.
+#### Cenário 02 – Aluno inexistente
+Dado que o id não corresponde a um alunoQuando envio a requisiçãoEntão recebo 404 com o código ALUNO_NAO_ENCONTRADO
+Comportamento esperado: nenhum registro é alterado.
+Critérios de aceite:
+Um id em formato inválido responde 400.
+Requisitos não funcionais: RNF006, RNF009, RNF010
+Regras de negócio: RN008, RN011
+## Épico EP007 – Telas de gestão de usuários (opcional)
+Como administrador ou professor, quero gerenciar usuários pela interface para não depender de ferramentas de API.
+O enunciado não exige estas telas (D13). Elas usam as rotas dos épicos EP002, EP005 e EP006. A gestão de administradores continua somente na API.
+### US027 – Entrar como administrador pela interface
+Eu como administrador quero entrar pela tela de login para gerenciar professores e alunos.
+#### Cenário 01 – Login com o perfil administrador
+Dado que tenho cadastro de administradorQuando seleciono o perfil Administrador, informo login e senha corretos e aciono “Entrar”Então acesso a página Professores com a sessão iniciada
+Comportamento esperado: a interface envia POST /administradores/autenticacao. Com o perfil Professor selecionado, ela envia POST /professores/autenticacao.
+Critérios de aceite:
+O perfil Professor vem selecionado por padrão. Após a sessão expirar, vem o último perfil usado.
+O menu do administrador exibe Posts, Professores e Alunos.
+O menu do professor exibe Posts, Administração, Novo post e Alunos.
+#### Cenário 02 – Perfil incorreto
+Dado que tenho cadastro de administradorQuando tento entrar com o perfil Professor selecionadoEntão vejo “Login ou senha inválidos.”
+Comportamento esperado: a mensagem não informa que o login existe em outro perfil (RN015).
+Critérios de aceite:
+O perfil selecionado e o login digitado são mantidos.
+Valem também os cenários de tentativas excedidas e de falha de comunicação da US005.
+#### Cenário 03 – Página de outro perfil
+Dado que estou autenticado como administradorQuando digito o endereço da administração de postsEntão vejo “Seu perfil não tem acesso a esta página.” e um link para a minha página inicial
+Comportamento esperado: a sessão é mantida. O mesmo ocorre com o professor que acessa a página Professores.
+Critérios de aceite:
+Nenhum dado da página restrita é consultado nem exibido.
+Requisitos não funcionais: RNF001, RNF002, RNF006, RNF008
+Regras de negócio: RN002, RN009, RN011, RN015, RN018
+### US028 – Consultar professores e alunos
+Eu como administrador ou professor quero ver e filtrar os usuários cadastrados para localizar um cadastro.
+#### Cenário 01 – Lista exibida
+Dado que existem usuários cadastradosQuando acesso a página Professores ou a página AlunosEntão vejo nome e login de cada usuário, com os botões “Editar” e “Excluir”
+Comportamento esperado: as páginas consultam GET /professores e GET /alunos. Somente o administrador acessa Professores; administrador e professor acessam Alunos.
+Critérios de aceite:
+A lista é paginada e informa o total de cadastros.
+O filtro por login aceita parte do texto e retorna à página 1.
+Em telas pequenas, os botões continuam visíveis, sem rolagem horizontal.
+#### Cenário 02 – Nenhum resultado
+Dado que não há cadastros ou nenhum login contém o texto informadoQuando a consulta terminaEntão vejo “Nenhum professor cadastrado.” ou “Nenhum professor encontrado com o login” seguido do texto
+Comportamento esperado: a página Alunos usa as mesmas mensagens com a palavra “aluno”.
+Critérios de aceite:
+Com filtro aplicado, a página oferece a ação “Limpar filtro”.
+#### Cenário 03 – Falha ou sessão expirada
+Dado que a API está indisponível ou minha sessão expirouQuando acesso a páginaEntão vejo a mensagem de erro com “Tentar novamente”, ou sou levado à página de login
+Comportamento esperado: após o novo login, volto à mesma página se o meu perfil tiver acesso a ela.
+Critérios de aceite:
+Uma falha de rede não encerra a sessão.
+Requisitos não funcionais: RNF001, RNF002, RNF008
+Regras de negócio: RN007, RN008, RN009, RN012
+### US029 – Cadastrar professor ou aluno pela interface
+Eu como administrador ou professor quero preencher um formulário para cadastrar um usuário.
+#### Cenário 01 – Cadastro concluído
+Dado que acionei “Novo professor” ou “Novo aluno”Quando preencho nome, login e senha e aciono “Cadastrar”Então o usuário aparece na lista e vejo a mensagem de confirmação
+Comportamento esperado: o formulário abre em uma janela sobre a lista e envia POST /professores ou POST /alunos.
+Critérios de aceite:
+O formulário informa os requisitos da senha (RN007).
+A opção “Mostrar senha” permite conferir o que foi digitado.
+O novo usuário já consegue se autenticar.
+O botão fica desabilitado durante o envio.
+#### Cenário 02 – Dados inválidos ou login em uso
+Dado que há campo inválido ou o login já pertence a outro usuário do mesmo perfilQuando aciono “Cadastrar”Então vejo a mensagem junto ao campo correspondente
+Comportamento esperado: para a resposta 409, o campo login exibe “Este login já está em uso.”
+Critérios de aceite:
+A janela permanece aberta com os dados digitados.
+O foco vai para o primeiro campo inválido.
+#### Cenário 03 – Cadastro cancelado ou com falha
+Dado que o formulário está abertoQuando aciono “Cancelar” ou a tecla Esc, ou a API não responde ao envioEntão a janela fecha sem cadastrar, ou exibe “Não foi possível salvar. Tente novamente.”
+Comportamento esperado: o cancelamento descarta os dados sem pedir confirmação. A falha mantém a janela aberta e preenchida.
+Critérios de aceite:
+Nenhum usuário é criado.
+Requisitos não funcionais: RNF001, RNF002, RNF006, RNF008
+Regras de negócio: RN006, RN007, RN008, RN009, RN019
+### US030 – Editar professor ou aluno pela interface
+Eu como administrador ou professor quero alterar um cadastro para corrigir dados ou redefinir a senha.
+#### Cenário 01 – Cadastro alterado
+Dado que acionei “Editar” em um usuário da listaQuando altero nome ou login e aciono “Salvar alterações”Então a lista exibe os novos dados e vejo “Alterações salvas.”
+Comportamento esperado: a janela é preenchida com os dados da própria lista, porque não há rota de consulta de usuário por id. O envio usa PUT /professores/:id ou PUT /alunos/:id.
+Critérios de aceite:
+A senha atual nunca é exibida.
+Com o campo de nova senha vazio, a interface não envia a senha.
+#### Cenário 02 – Senha redefinida
+Dado que o usuário esqueceu a senhaQuando informo uma nova senha e salvoEntão ele passa a entrar com a nova senha
+Comportamento esperado: o formulário avisa que o usuário precisará entrar novamente (RN011).
+Critérios de aceite:
+A sessão de quem fez a alteração não é afetada.
+#### Cenário 03 – Cadastro inexistente ou login em uso
+Dado que o usuário foi excluído por outra pessoa ou o novo login já está em usoQuando aciono “Salvar alterações”Então vejo “Este cadastro não existe mais.” ou “Este login já está em uso.”
+Comportamento esperado: a janela permanece aberta e nenhum dado é alterado.
+Critérios de aceite:
+Valem as demais validações da US029.
+Requisitos não funcionais: RNF001, RNF002, RNF006, RNF008
+Regras de negócio: RN006, RN007, RN008, RN009, RN011, RN014, RN019
+### US031 – Excluir professor ou aluno pela interface
+Eu como administrador ou professor quero excluir um cadastro para encerrar o acesso do usuário.
+#### Cenário 01 – Cadastro excluído
+Dado que acionei “Excluir” em um usuário da listaQuando confirmo a exclusãoEntão ele sai da lista e vejo a mensagem de confirmação
+Comportamento esperado: a interface envia DELETE /professores/:id ou DELETE /alunos/:id.
+Critérios de aceite:
+A confirmação mostra o nome do usuário e informa que a ação não pode ser desfeita.
+Para professor, a confirmação informa que os posts publicados continuam disponíveis (RN014).
+#### Cenário 02 – Exclusão cancelada
+Dado que a confirmação está abertaQuando aciono “Cancelar” ou a tecla EscEntão o cadastro é mantido
+Comportamento esperado: nenhuma requisição é enviada.
+Critérios de aceite:
+O foco retorna ao botão “Excluir” do usuário.
+#### Cenário 03 – Cadastro já excluído ou falha
+Dado que o cadastro já foi excluído ou a API está indisponívelQuando confirmo a exclusãoEntão vejo “Este cadastro já havia sido excluído.” ou “Não foi possível excluir. Tente novamente.”
+Comportamento esperado: no primeiro caso, a lista é atualizada; no segundo, o usuário continua nela.
+Critérios de aceite:
+O usuário só sai da lista após a resposta da API.
+Requisitos não funcionais: RNF002, RNF008, RNF010
+Regras de negócio: RN008, RN009, RN011, RN014
+## Regras de negócio
+As regras valem para todo o sistema e são garantidas pela API, independentemente da interface.
+ID
+ | Regra
+ | Origem
+ | 
+RN001
+ | A lista, a busca e a leitura de posts são públicas e não exigem autenticação
+ | Decisão
+ | 
+RN002
+ | Somente professor autenticado cria, edita e exclui posts
+ | Páginas restritas a autenticados: enunciado; restrição ao perfil professor: decisão D05
+ | 
+RN003
+ | Qualquer professor autenticado edita e exclui qualquer post, inclusive de outros autores
+ | Decisão D05
+ | 
+RN004
+ | Todo post tem título (até 150 caracteres), conteúdo (até 20.000) e autor (até 150). Nenhum deles pode ser vazio
+ | Campos do enunciado; limites: decisão do projeto
+ | 
+RN005
+ | A breve descrição corresponde aos primeiros 160 caracteres do conteúdo, cortados no fim de uma palavra
+ | Decisão D07
+ | 
+RN006
+ | O login é único dentro de cada perfil, sem distinção entre maiúsculas e minúsculas
+ | Decisão
+ | 
+RN007
+ | A senha tem de 8 a 72 caracteres, com ao menos uma letra e um número. É armazenada como hash e nunca é devolvida pela API
+ | Decisão
+ | 
+RN008
+ | Somente professores e administradores cadastram, consultam, editam e excluem alunos
+ | Cadastro: enunciado; demais: decisão D03
+ | 
+RN009
+ | Somente administradores gerenciam professores e administradores
+ | Decisão D03
+ | 
+RN010
+ | A plataforma mantém sempre ao menos um administrador. O primeiro é criado na instalação; os demais, por outro administrador
+ | Decisão D02
+ | 
+RN011
+ | O token identifica usuário e perfil e vale 8 horas. É recusado o token expirado, adulterado, de usuário excluído ou emitido antes da última troca de senha
+ | Decisão
+ | 
+RN012
+ | Toda listagem de usuários e de posts é paginada; a de comentários não é. Padrão: página 1, limite 20; o limite máximo é 100
+ | Paginação de usuários: enunciado; posts e valores: decisão do projeto
+ | 
+RN013
+ | A exclusão de post é definitiva e remove também os comentários. A interface sempre pede confirmação
+ | Decisão
+ | 
+RN014
+ | A exclusão ou a edição de um professor não altera os posts publicados nem o nome do autor
+ | Decisão D08
+ | 
+RN015
+ | A falha de autenticação não informa se o erro está no login ou na senha
+ | Decisão
+ | 
+RN016
+ | Comentário exige nome (até 150 caracteres) e texto (até 1.000). Não exige autenticação
+ | Decisão D09
+ | 
+RN017
+ | Em edições simultâneas do mesmo registro, prevalece a última gravação
+ | Decisão D11
+ | 
+RN018
+ | Após cinco falhas de autenticação em 15 minutos, para o mesmo login e origem, novas tentativas são recusadas por 15 minutos
+ | Decisão D12
+ | 
+RN019
+ | O login tem de 3 a 50 caracteres: letras sem acento, números, ponto, hífen e sublinhado. O nome tem até 150. Espaços no início e no fim dos textos são removidos, exceto na senha
+ | Decisão
+ | 
+RN020
+ | Datas são geradas pela API em UTC, no formato ISO 8601, e exibidas no horário de Brasília. Datas e ids enviados no corpo são ignorados
+ | Decisão
+ | 
+## Requisitos não funcionais
+O enunciado exige React, responsividade, acessibilidade, Docker, CI/CD e documentação. As metas numéricas são decisões do projeto.
+ID
+ | Categoria
+ | Requisito
+ | Como verificar
+ | 
+RNF001
+ | Responsividade
+ | Todas as telas funcionam de 360 px a 1.920 px de largura, sem rolagem horizontal
+ | Teste em 360, 768 e 1.440 px
+ | 
+RNF002
+ | Acessibilidade
+ | As telas atendem à WCAG 2.1 nível AA: contraste, rótulos, foco visível e uso completo por teclado
+ | Auditoria com axe ou Lighthouse e navegação por teclado
+ | 
+RNF003
+ | Tecnologia
+ | A interface usa React com componentes funcionais e hooks
+ | Revisão de código
+ | 
+RNF004
+ | Estilização
+ | A interface usa Styled Components, com cores e espaçamentos definidos em um tema único
+ | Revisão de código
+ | 
+RNF005
+ | Estado
+ | A sessão do usuário é compartilhada por Context API
+ | Revisão de código
+ | 
+RNF006
+ | Segurança
+ | Senhas com hash, autorização por perfil na API, conteúdo tratado como texto e segredos em variáveis de ambiente
+ | Testes de API e varredura de segredos
+ | 
+RNF007
+ | Desempenho
+ | Lista, busca e leitura respondem em até 2 segundos com 1.000 posts
+ | Teste de carga em ambiente local
+ | 
+RNF008
+ | Usabilidade
+ | Toda consulta ou envio exibe estados de carregamento, sucesso, vazio e erro
+ | Teste funcional das telas
+ | 
+RNF009
+ | Padrão de API
+ | Erros seguem o formato código, mensagem e detalhes; as rotas são documentadas com OpenAPI
+ | Testes de contrato
+ | 
+RNF010
+ | Auditoria
+ | Autenticações, escritas e exclusões são registradas em log, sem senha nem token
+ | Inspeção dos logs
+ | 
+RNF011
+ | Implantação
+ | Front-end e back-end têm Dockerfile e sobem juntos. O CI/CD executa lint, testes e build
+ | Execução a partir de um clone limpo
+ | 
+RNF012
+ | Documentação
+ | O README traz setup, arquitetura, guia de uso e a separação entre o que já existia e o que é novo
+ | Revisão por integrante que não o escreveu
+ | 
+RNF013
+ | Integração
+ | A API aceita chamadas do navegador somente da origem configurada do front-end (CORS), inclusive com o cabeçalho Authorization
+ | Publicar um post pelo navegador, com front-end e API em portas diferentes
+ | 
+RNF014
+ | Navegação
+ | O servidor do front-end devolve a aplicação para qualquer rota da interface, sem responder 404
+ | Recarregar a página de leitura e a de edição no ambiente Docker
+ | 
+RNF015
+ | Inicialização
+ | A partida segue a ordem banco, migrações, administrador inicial, API e front-end. GET /saude responde 200 somente com o banco acessível. Os dados persistem após reiniciar
+ | Subir do zero com um único comando, reiniciar e conferir os posts
+ | 
+RNF016
+ | Configuração
+ | Toda configuração vem de variáveis de ambiente, com um arquivo .env.example. A API não inicia sem uma variável obrigatória
+ | Remover uma variável e conferir a mensagem de partida
+ | 
+RNF017
+ | Testes
+ | Cada cenário de API tem ao menos um teste automatizado, executado no CI contra um banco real
+ | Relatório do CI com a US e o cenário no nome do teste
+ | 
+## Contrato da API
+O enunciado define 13 rotas de usuários. As rotas de posts, de comentários, de saúde e de cadastro e autenticação de administrador complementam o enunciado (D01, D02 e D09).
+Método e rota
+ | Entrada
+ | Sucesso
+ | Acesso
+ | US
+ | 
+GET /administradores
+ | Query: pagina, limite
+ | 200
+ | Administrador
+ | US014
+ | 
+PUT /administradores/:id
+ | Corpo: nome, login, senha (opcional)
+ | 200
+ | Administrador
+ | US015
+ | 
+DELETE /administradores/:id
+ | Rota: id
+ | 204
+ | Administrador
+ | US016
+ | 
+POST /administradores/autenticacao (complementar)
+ | Corpo: login, senha
+ | 200
+ | Público
+ | US009
+ | 
+POST /professores
+ | Corpo: nome, login, senha
+ | 201
+ | Administrador
+ | US017
+ | 
+GET /professores
+ | Query: pagina, limite, login
+ | 200
+ | Administrador
+ | US018
+ | 
+PUT /professores/:id
+ | Corpo: nome, login, senha (opcional)
+ | 200
+ | Administrador
+ | US019
+ | 
+DELETE /professores/:id
+ | Rota: id
+ | 204
+ | Administrador
+ | US020
+ | 
+POST /professores/autenticacao
+ | Corpo: login, senha
+ | 200
+ | Público
+ | US005
+ | 
+POST /alunos
+ | Corpo: nome, login, senha
+ | 201
+ | Professor, administrador
+ | US021
+ | 
+GET /alunos
+ | Query: pagina, limite, login
+ | 200
+ | Professor, administrador
+ | US022
+ | 
+PUT /alunos/:id
+ | Corpo: nome, login, senha (opcional)
+ | 200
+ | Professor, administrador
+ | US023
+ | 
+DELETE /alunos/:id
+ | Rota: id
+ | 204
+ | Professor, administrador
+ | US024
+ | 
+POST /alunos/autenticacao
+ | Corpo: login, senha
+ | 200
+ | Público
+ | US008
+ | 
+GET /posts (complementar)
+ | Query: pagina, limite, busca
+ | 200
+ | Público
+ | US001, US002, US010
+ | 
+GET /posts/:id (complementar)
+ | Rota: id
+ | 200
+ | Público
+ | US003, US012
+ | 
+POST /posts (complementar)
+ | Corpo: titulo, conteudo, autor
+ | 201
+ | Professor
+ | US011
+ | 
+PUT /posts/:id (complementar)
+ | Corpo: titulo, conteudo, autor
+ | 200
+ | Professor
+ | US012
+ | 
+DELETE /posts/:id (complementar)
+ | Rota: id
+ | 204
+ | Professor
+ | US013
+ | 
+GET /posts/:id/comentarios (opcional)
+ | Rota: id
+ | 200
+ | Público
+ | US004
+ | 
+POST /posts/:id/comentarios (opcional)
+ | Corpo: nome, texto
+ | 201
+ | Público
+ | US004
+ | 
+POST /administradores (complementar)
+ | Corpo: nome, login, senha
+ | 201
+ | Administrador
+ | US025
+ | 
+GET /saude (complementar)
+ | Nenhuma
+ | 200
+ | Público
+ | RNF015
+ | 
+### Formatos de resposta
+Autenticação, igual para os três perfis:
+Listagem paginada. Em GET /posts, cada item traz descricao no lugar de conteudo:
+Post completo, em GET /posts/:id e nas respostas de criação e edição:
+Erro:
+### Comportamento comum a todas as rotas
+A API verifica, nesta ordem: autenticação, perfil, formato dos dados, existência do registro e regra de negócio. A primeira falha define a resposta.
+O token é enviado no cabeçalho Authorization, no formato Bearer.
+Campos desconhecidos no corpo são ignorados. O perfil nunca é aceito como entrada.
+Um corpo que não é JSON válido responde 400 com JSON_INVALIDO; acima de 1 MB, responde 413.
+Uma rota inexistente responde 404 com ROTA_NAO_ENCONTRADA.
+Respostas 204 não têm corpo, e a interface não tenta lê-lo.
+### Códigos de erro
+HTTP
+ | Situação
+ | Códigos
+ | 
+400
+ | Corpo, parâmetro ou id inválido
+ | DADOS_INVALIDOS, JSON_INVALIDO
+ | 
+401
+ | Token ausente, expirado ou de usuário excluído; credencial incorreta
+ | NAO_AUTENTICADO, CREDENCIAIS_INVALIDAS
+ | 
+403
+ | Perfil sem permissão
+ | ACESSO_NEGADO
+ | 
+404
+ | Registro inexistente
+ | POST_NAO_ENCONTRADO, ADMINISTRADOR_NAO_ENCONTRADO, PROFESSOR_NAO_ENCONTRADO, ALUNO_NAO_ENCONTRADO
+ | 
+409
+ | Login em uso no mesmo perfil
+ | LOGIN_JA_CADASTRADO
+ | 
+422
+ | Exclusão do último administrador
+ | ULTIMO_ADMINISTRADOR
+ | 
+500
+ | Falha inesperada, sem detalhes técnicos na resposta
+ | ERRO_INTERNO
+ | 
+404
+ | Rota inexistente
+ | ROTA_NAO_ENCONTRADA
+ | 
+413
+ | Corpo acima de 1 MB
+ | CORPO_MUITO_GRANDE
+ | 
+429
+ | Excesso de falhas de autenticação
+ | MUITAS_TENTATIVAS
+ | 
+503
+ | Banco de dados inacessível
+ | SERVICO_INDISPONIVEL
+ | 
+## Modelo de dados
+Cinco tabelas sustentam todas as histórias. Os ids são UUID gerados pela API.
+Tabela
+ | Campos
+ | Restrições
+ | 
+administradores, professores e alunos (três tabelas iguais)
+ | id, nome, login, senha_hash, senha_alterada_em, criado_em, atualizado_em
+ | Índice único no login em minúsculas; nome e login obrigatórios
+ | 
+posts
+ | id, titulo, conteudo, autor, professor_id, criado_em, atualizado_em
+ | professor_id aceita nulo e passa a nulo quando o professor é excluído; atualizado_em é nulo até a primeira edição
+ | 
+comentarios
+ | id, post_id, nome, texto, criado_em
+ | post_id obrigatório; excluídos junto com o post
+ | 
+O texto do campo autor fica gravado no post e não depende da tabela de professores (RN014).
+A data senha_alterada_em é comparada com a emissão do token (RN011).
+Se já houver posts da fase anterior, a migração os preserva com professor_id nulo.
+Listagens com a mesma data de criação usam o id como desempate, para que nenhum item se repita entre páginas.
+## Funcionamento integrado
+A plataforma depende de três serviços (banco, API e front-end) e das variáveis abaixo.
+Variável
+ | Serviço
+ | Uso
+ | Se ausente
+ | 
+DATABASE_URL
+ | API
+ | Conexão com o banco
+ | API não inicia
+ | 
+JWT_SECRET
+ | API
+ | Assinatura dos tokens, com 32 caracteres ou mais
+ | API não inicia
+ | 
+CORS_ORIGEM
+ | API
+ | Endereço do front-end autorizado
+ | API não inicia
+ | 
+ADMIN_LOGIN e ADMIN_SENHA
+ | API
+ | Primeiro administrador (US026)
+ | API não inicia se não houver administrador
+ | 
+PORT
+ | API
+ | Porta da API
+ | Usa 3000
+ | 
+API_URL
+ | Front-end
+ | Endereço da API acessível pelo navegador
+ | Build do front-end falha
+ | 
+A API_URL precisa ser o endereço que o navegador enxerga, e não o nome interno do serviço no Docker.
+### Roteiro de validação de ponta a ponta
+O sistema é considerado funcional quando os doze passos passam, em sequência, a partir de um clone limpo.
+Os passos 2, 3 e 11 e os cadastros dos passos 10 e 12 usam o Swagger ou, se o EP007 for implementado, a interface.
+Copiar o .env.example, preencher as variáveis e subir os serviços com um único comando. GET /saude responde 200.
+Autenticar o administrador inicial e receber um token (US009, US026).
+Cadastrar um professor e confirmar que ele aparece na listagem filtrada por login (US017, US018).
+Abrir o front-end sem login e ver a mensagem de lista vazia (US001).
+Digitar o endereço da página de criação e ser levado ao login (US006).
+Entrar como professor e chegar à página de criação (US005).
+Publicar um post, encontrá-lo na página principal e localizá-lo pela busca (US011, US001, US002).
+Recarregar a página do post e publicar um comentário (US003, US004).
+Editar o post e conferir a data de atualização (US012).
+Cadastrar e autenticar um aluno; com o token dele, tentar criar um post e receber 403 (US021, US008, US006).
+Excluir o professor pela API: o post continua visível e a sessão dele deixa de funcionar (US020).
+Cadastrar e autenticar outro professor, excluir o post e reiniciar os serviços: o post não reaparece e os usuários permanecem (US013, RNF015).
+## Checklist de entrega
+O enunciado pede três entregáveis: código-fonte, apresentação gravada e documentação.
+### Código-fonte
+Repositório no GitHub com front-end e back-end, acessível ao avaliador
+Dockerfile do front-end e da API, com um único comando para subir tudo
+CI/CD com lint, testes e build, com a última execução aprovada
+Arquivo .env.example sem segredos reais, e nenhum segredo no histórico
+Roteiro de validação de doze passos executado a partir de um clone limpo
+### README
+O que já existia e o que foi desenvolvido nesta fase
+Setup inicial e como executar a solução integrada
+Arquitetura do front-end: pastas, componentes, rotas, contexto de sessão e chamadas à API
+Guia de uso por perfil, com capturas das telas
+Campos definidos pelo grupo em cada rota e link para a documentação OpenAPI
+### Documento do projeto
+Arquitetura do sistema, com diagrama dos três serviços
+Uso da aplicação
+Relato de experiências e desafios, escrito pela equipe
+### Apresentação gravada
+Subida do ambiente e primeiro acesso do administrador
+Cadastro de professor e de aluno
+Tentativa de abrir uma página protegida sem login
+Criação, busca, leitura, edição e exclusão de um post
+Mesma tela em desktop e em celular, e navegação por teclado
+Detalhes técnicos: hooks, Context API, Styled Components, autorização na API e CI/CD
+## Rastreabilidade com o enunciado
+Todos os itens do enunciado têm cobertura em história, requisito ou entregável.
+Item do enunciado
+ | Página
+ | Cobertura
+ | 
+Rotas para administradores
+ | 3
+ | US014, US015, US016
+ | 
+Rotas para professores
+ | 3 e 4
+ | US005, US017, US018, US019, US020
+ | 
+Rotas para alunos
+ | 4 e 5
+ | US008, US021, US022, US023, US024
+ | 
+Página principal e busca
+ | 6
+ | US001, US002
+ | 
+Página de leitura e comentários
+ | 6
+ | US003, US004
+ | 
+Página de criação
+ | 6
+ | US011
+ | 
+Página de edição
+ | 6
+ | US012
+ | 
+Página administrativa
+ | 6
+ | US010, US013
+ | 
+Login de professores e páginas protegidas
+ | 6
+ | US005, US006, US007
+ | 
+React, hooks e componentes funcionais
+ | 7
+ | RNF003
+ | 
+Estilização e responsividade
+ | 7
+ | RNF001, RNF004
+ | 
+Integração com endpoints REST e estado
+ | 7
+ | US001 a US006, US010 a US013, RNF005
+ | 
+Documentação técnica no README
+ | 2 e 7
+ | RNF012
+ | 
+Repositório com Dockerfiles e CI/CD
+ | 7
+ | RNF011
+ | 
+Vídeo de demonstração com detalhes técnicos
+ | 7
+ | Entregável do grupo
+ | 
+Documento de arquitetura, uso e relato de experiências
+ | 7
+ | RNF012; o relato é entregável do grupo
+ | 
+US025 e US026 também não constam do enunciado. Elas decorrem da decisão D02: sem elas, não haveria como criar administradores e, portanto, professores.
+US027 a US031 são telas que o enunciado declara não exigidas. Elas entram como diferencial, pela decisão D13, e não são pré-requisito das demais histórias.
+US007 e US009 não constam do enunciado: a primeira completa o ciclo de login e a segunda decorre da decisão D02.
+

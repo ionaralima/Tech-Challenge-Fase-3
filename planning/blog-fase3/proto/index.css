@@ -1,0 +1,42 @@
+/* z-proto é dono do viewport externo; cada cena é dona da área de scroll delimitada. */
+.zp-stage {
+  position: absolute !important;
+  inset: 0 !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+.zp-viewport-center {
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+.zp-frame-wrapper,
+.zp-scale-wrapper {
+  max-height: 100% !important;
+  min-height: 0 !important;
+}
+
+.zp-content-scroll {
+  overflow: hidden !important;
+}
+
+.zp-content-inner {
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: 100% !important;
+  overflow: hidden !important;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+
+#app {
+  flex: 1 1 0% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  height: 100% !important;
+}
